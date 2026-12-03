@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Gastos">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Registro de Gastos</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    // Aplica el tema del sistema antes de pintar (evita parpadeo)
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      document.documentElement.classList.add('dark');
+    }
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: {
+        fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] },
+        animation: {
+          'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          'float': 'float 6s ease-in-out infinite',
+          'shimmer': 'shimmer 3s infinite linear'
+        },
+        keyframes: {
+          float: { '0%, 100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-10px)' } },
+          shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } }
+        }
+      } }
+    };
+  </script>
+
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: 'Plus Jakarta Sans', sans-serif; }
+    input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    .glass-panel { background: rgba(255,255,255,.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(226,232,240,.8); }
+    .dark .glass-panel { background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.08); }
+    .glass-subCard { background: rgba(241,245,249,.9); border: 1px solid rgba(203,213,225,.6); }
+    .dark .glass-subCard { background: rgba(30,41,59,.5); border: 1px solid rgba(255,255,255,.05); }
+    .btn-shimmer { background: linear-gradient(90deg,#4f46e5 0%,#6366f1 25%,#818cf8 50%,#6366f1 75%,#4f46e5 100%); background-size: 200% 100%; animation: shimmer 4s infinite linear; }
+    .ambient-glow { position: absolute; border-radius: 50%; filter: blur(100px); pointer-events: none; z-index: 0; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100,116,139,.3); border-radius: 10px; }
+  </style>
+</head>
+
+<body class="min-h-full bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col justify-center py-6 sm:py-10 px-4 sm:px-6 relative overflow-x-hidden transition-colors duration-300">
+
+  <div class="ambient-glow w-80 h-80 bg-indigo-500/20 dark:bg-indigo-600/25 -top-20 -left-20 animate-pulse-slow"></div>
+  <div class="ambient-glow w-80 h-80 bg-violet-500/20 dark:bg-violet-600/25 top-1/2 -right-20 animate-float"></div>
+  <div class="ambient-glow w-72 h-72 bg-emerald-500/15 dark:bg-emerald-600/20 bottom-10 left-10"></div>
+
+  <div class="max-w-md w-full mx-auto relative z-10 space-y-4">
+
+    <!-- Barra superior -->
+    <div class="flex justify-between items-center px-2">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-sm"><i class="fa-solid fa-wallet"></i></div>
+        <span class="text-xs font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">Control de Gastos</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="toggleAudio()" title="Activar/Desactivar sonido" aria-label="Sonido"
+          class="w-9 h-9 rounded-xl glass-subCard flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 transition-all active:scale-90">
+          <i id="audioIcon" class="fa-solid fa-volume-high text-xs"></i>
+        </button>
+        <button type="button" onclick="toggleDarkMode()" title="Cambiar tema" aria-label="Tema"
+          class="w-9 h-9 rounded-xl glass-subCard flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-indigo-600 transition-all active:scale-90">
+          <i id="themeIcon" class="fa-solid fa-moon text-xs"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="text-center py-2">
+      <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">Registrar Gasto</h1>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Gestión rápida, clara y compartida</p>
+    </div>
+
+    <div class="glass-panel rounded-3xl p-5 sm:p-7 shadow-2xl relative overflow-hidden">
+      <form id="gastoForm" onsubmit="enviarDatos(event)" class="space-y-4">
+
+        <!-- Monto -->
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label for="monto" class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
+              <i class="fa-solid fa-dollar-sign text-emerald-500 mr-1.5"></i>Monto del gasto
+            </label>
+            <button type="button" onclick="limpiarMonto()" class="text-[11px] text-slate-400 hover:text-rose-500 transition-colors">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Limpiar
+            </button>
+          </div>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-emerald-500 font-extrabold text-2xl">$</div>
+            <input type="number" step="0.01" min="0" inputmode="decimal" id="monto" required placeholder="0.00" oninput="calcularTotalResumen()"
+              class="w-full bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-extrabold text-2xl rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 block pl-9 pr-4 py-3.5 transition-all outline-none placeholder:text-slate-400 dark:placeholder:text-slate-600 shadow-inner">
+          </div>
+          <div id="chipsRapidos" class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1 no-scrollbar">
+            <span class="text-[10px] text-slate-400 uppercase font-semibold whitespace-nowrap">Rápido:</span>
+          </div>
+        </div>
+
+        <!-- Quién pagó -->
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-user-check text-indigo-500 mr-1.5"></i>¿Quién pagó?
+          </label>
+          <select id="pagadoPor" class="sr-only" tabindex="-1">
+            <option value="">Selecciona...</option>
+            <option value="Andrés">Andrés</option>
+            <option value="Lucía">Lucía</option>
+          </select>
+          <div id="gridPayer" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- División -->
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-arrows-split-up-and-left text-violet-500 mr-1.5"></i>¿Cómo se divide?
+          </label>
+          <select id="division" class="sr-only" tabindex="-1">
+            <option value="Equitativo (50/50)">Equitativo (50/50)</option>
+            <option value="Solo Andrés">Solo Andrés</option>
+            <option value="Solo Lucía">Solo Lucía</option>
+          </select>
+          <div id="gridDivision" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Descuento -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label for="porcentajeDescuento" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">% Descuento</label>
+            <div class="relative">
+              <input type="number" step="0.01" min="0" max="100" inputmode="decimal" id="porcentajeDescuento" placeholder="0" oninput="calcularTotalResumen()"
+                class="w-full bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-2.5 pr-7 transition-all outline-none">
+              <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 text-xs font-bold">%</div>
+            </div>
+          </div>
+          <div>
+            <label for="topedescuento" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Tope descuento</label>
+            <div class="relative">
+              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400 text-xs font-bold">$</div>
+              <input type="number" step="0.01" min="0" inputmode="decimal" id="topedescuento" placeholder="0.00" oninput="calcularTotalResumen()"
+                class="w-full bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block pl-6 p-2.5 transition-all outline-none">
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumen en vivo: gasto, descuento y valor final -->
+        <div class="glass-subCard rounded-2xl p-4 space-y-2">
+          <div class="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
+            <span>Gasto (sin descuento)</span>
+            <span id="lblMontoOriginal" class="font-semibold text-slate-700 dark:text-slate-200">$0,00</span>
+          </div>
+          <div class="flex justify-between items-center text-xs text-emerald-600 dark:text-emerald-400">
+            <span id="lblDescuentoTexto">Descuento</span>
+            <span id="lblDescuento" class="font-bold">-$0,00</span>
+          </div>
+          <div class="border-t border-slate-200 dark:border-slate-800 pt-2 flex justify-between items-center">
+            <span class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold">Valor final</span>
+            <span id="lblMontoFinal" class="text-lg text-emerald-600 dark:text-emerald-400 font-extrabold">$0,00</span>
+          </div>
+          <div class="mt-2 pt-2 border-t border-dashed border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-indigo-600 dark:text-indigo-400 font-medium">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-calculator text-[10px]"></i><span id="lblCuotaTexto">Cuota cada uno:</span></span>
+            <span id="lblCuotaValor" class="font-bold text-slate-800 dark:text-slate-200">$0,00</span>
+          </div>
+        </div>
+
+        <!-- Categoría -->
+        <div>
+          <label for="categoria" class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <i class="fa-solid fa-tags text-indigo-500 mr-1.5"></i>Categoría
+          </label>
+          <div class="relative">
+            <select id="categoria" required class="w-full bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-3 pr-10 appearance-none transition-all outline-none">
+              <option value="">Selecciona una categoría...</option>
+              <option value="Comida / Supermercado">🛒 Comida / Supermercado</option>
+              <option value="Transporte">🚗 Transporte</option>
+              <option value="Servicios / Facturas">💡 Servicios / Facturas</option>
+              <option value="Entretenimiento">🎬 Entretenimiento</option>
+              <option value="Salud">💊 Salud</option>
+              <option value="Otros">📦 Otros</option>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-slate-400"><i class="fa-solid fa-chevron-down text-xs"></i></div>
+          </div>
+        </div>
+
+        <!-- Descripción -->
+        <div>
+          <label for="descripcion" class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <i class="fa-solid fa-pen-to-square text-indigo-500 mr-1.5"></i>Descripción
+          </label>
+          <input type="text" id="descripcion" placeholder="Ej: Compras del supermercado o nafta"
+            class="w-full bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-3 transition-all outline-none placeholder:text-slate-400 dark:placeholder:text-slate-500">
+        </div>
+
+        <!-- Medio de pago -->
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+            <i class="fa-solid fa-credit-card text-indigo-500 mr-1.5"></i>Medio de pago
+          </label>
+          <select id="medioPago" class="sr-only" tabindex="-1">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Tarjeta Débito">Tarjeta Débito</option>
+            <option value="Tarjeta Crédito">Tarjeta Crédito</option>
+            <option value="Transferencia / QR">Transferencia / QR</option>
+          </select>
+          <div id="gridPay" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <div class="pt-3">
+          <button type="submit" id="btnEnviar"
+            class="btn-shimmer w-full active:scale-[0.98] text-white font-extrabold py-4 px-4 rounded-2xl shadow-xl shadow-indigo-500/25 transition-all duration-200 flex items-center justify-center gap-2.5 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+            <span id="btnText">Guardar gasto</span>
+            <i id="btnIcon" class="fa-solid fa-paper-plane text-sm transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5"></i>
+          </button>
+        </div>
+      </form>
+
+      <div id="mensaje" role="status"></div>
+      <button type="button" id="btnPendientes" onclick="sincronizar()" class="hidden mt-3 w-full p-3 rounded-xl text-xs font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400"></button>
+    </div>
+
+    <!-- Último gasto registrado -->
+    <div id="lastExpenseDrawer" class="glass-panel rounded-2xl p-3.5 text-xs hidden">
+      <div class="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
+        <span class="font-bold uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+          <i class="fa-solid fa-clock-rotate-left text-indigo-500"></i> Último registrado
+        </span>
+        <span id="lastExpenseTime" class="text-[10px]"></span>
+      </div>
+      <div class="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 mb-2">
+        <span id="lastExpenseCategoryBadge" class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-500 text-[10px] font-bold whitespace-nowrap">Gasto</span>
+        <span id="lastExpenseDesc" class="truncate">Sin descripción</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="glass-subCard rounded-xl py-2">
+          <div class="text-[10px] text-slate-400">Gasto</div>
+          <div id="lastOriginal" class="font-bold text-slate-700 dark:text-slate-200">$0,00</div>
+        </div>
+        <div class="glass-subCard rounded-xl py-2">
+          <div class="text-[10px] text-slate-400">Descuento</div>
+          <div id="lastDescuento" class="font-bold text-emerald-600 dark:text-emerald-400">-$0,00</div>
+        </div>
+        <div class="glass-subCard rounded-xl py-2">
+          <div class="text-[10px] text-slate-400">Valor final</div>
+          <div id="lastFinal" class="font-extrabold text-emerald-600 dark:text-emerald-400">$0,00</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center text-xs text-slate-400 dark:text-slate-500 pt-2 flex items-center justify-center gap-1">
+      <button type="button" onclick="pedirClave()" class="flex items-center gap-1"><i class="fa-solid fa-key text-emerald-500"></i> Cambiar clave</button>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    var audioEnabled = true;
+    var audioCtx = null;
+
+    // ---------- Estilos de botones (un solo lugar) ----------
+    var BTN_OFF = 'border border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/50 text-slate-600 dark:text-slate-400 font-medium hover:border-indigo-400';
+    var BTN_ON  = 'border-2 border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold shadow-lg shadow-indigo-500/10';
+    var BTN_BASE = 'flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 ';
+
+    var PAYERS = [
+      { value: 'Andrés', label: 'Andrés', icon: '👨‍💻' },
+      { value: 'Lucía',  label: 'Lucía',  icon: '👩‍🎨' }
+    ];
+    var DIVISIONS = [
+      { value: 'Equitativo (50/50)', label: '🤝 50/50' },
+      { value: 'Solo Andrés',        label: '👤 Solo Andrés' },
+      { value: 'Solo Lucía',         label: '👩 Solo Lucía' }
+    ];
+    var PAYMETHODS = [
+      { value: 'Efectivo',           label: 'Efectivo',      icon: 'fa-money-bill-wave', color: 'text-emerald-500' },
+      { value: 'Tarjeta Débito',     label: 'T. Débito',     icon: 'fa-credit-card',     color: 'text-blue-500' },
+      { value: 'Tarjeta Crédito',    label: 'T. Crédito',    icon: 'fa-credit-card',     color: 'text-purple-500' },
+      { value: 'Transferencia / QR', label: 'Transfer / QR', icon: 'fa-qrcode',          color: 'text-sky-500' }
+    ];
+    var QUICK = [1000, 2000, 5000, 10000, 20000];
+
+    // Crea un grupo de botones que sincroniza el <select> oculto
+    function renderGroup(gridId, selectId, items, inner, cls, onChange) {
+      var grid = document.getElementById(gridId);
+      grid.innerHTML = '';
+      items.forEach(function (it) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.value = it.value;
+        b.className = BTN_BASE + cls + ' ' + BTN_OFF;
+        b.innerHTML = inner(it);
+        b.onclick = function () { playSound('click'); setGroup(gridId, selectId, it.value, cls); if (onChange) onChange(); };
+        grid.appendChild(b);
+      });
+    }
+    function setGroup(gridId, selectId, value, cls) {
+      document.getElementById(selectId).value = value;
+      document.querySelectorAll('#' + gridId + ' button').forEach(function (b) {
+        b.className = BTN_BASE + cls + ' ' + (b.dataset.value === value ? BTN_ON : BTN_OFF);
+      });
+    }
+
+    var CLS_PAYER = 'py-3 px-3 rounded-2xl text-sm';
+    var CLS_DIV   = 'text-xs py-2.5 px-2 rounded-xl text-center';
+    var CLS_PAY   = 'justify-start p-2.5 rounded-xl text-xs';
+
+    function selectPayer(v)     { setGroup('gridPayer', 'pagadoPor', v, CLS_PAYER); }
+    function selectDivision(v)  { setGroup('gridDivision', 'division', v, CLS_DIV); calcularTotalResumen(); }
+    function selectPayMethod(v) { setGroup('gridPay', 'medioPago', v, CLS_PAY); }
+
+    function initGroups() {
+      renderGroup('gridPayer', 'pagadoPor', PAYERS, function (p) {
+        return '<span class="w-8 h-8 rounded-xl bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-xs">' + p.icon + '</span><span>' + p.label + '</span>';
+      }, CLS_PAYER, recordarPagador);
+      renderGroup('gridDivision', 'division', DIVISIONS, function (d) { return d.label; }, CLS_DIV, calcularTotalResumen);
+      renderGroup('gridPay', 'medioPago', PAYMETHODS, function (m) {
+        return '<span class="' + m.color + ' text-sm"><i class="fa-solid ' + m.icon + '"></i></span><span class="truncate">' + m.label + '</span>';
+      }, CLS_PAY);
+
+      var chips = document.getElementById('chipsRapidos');
+      QUICK.forEach(function (n) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'text-xs py-1 px-2.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-500 hover:text-white transition-all font-medium whitespace-nowrap active:scale-95';
+        b.textContent = '+$' + (n / 1000) + 'k';
+        b.onclick = function () { addAmount(n); };
+        chips.appendChild(b);
+      });
+    }
+
+    // ---------- Inicio ----------
+    window.onload = function () {
+      initGroups();
+      selectDivision('Equitativo (50/50)');
+      selectPayMethod('Efectivo');
+      updateThemeIcon();
+      calcularTotalResumen();
+      cargarUltimoGastoLocal();
+      restaurarPagador();
+      if (!leer('clave', '')) pedirClave();
+      sincronizar();
+    };
+
+    // ---------- Sonido ----------
+    function playSound(type) {
+      if (!audioEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        var osc = audioCtx.createOscillator(), gain = audioCtx.createGain(), t = audioCtx.currentTime;
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(600, t);
+          gain.gain.setValueAtTime(0.05, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+          osc.start(); osc.stop(t + 0.05);
+        } else {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, t);
+          osc.frequency.setValueAtTime(659.25, t + 0.1);
+          osc.frequency.setValueAtTime(783.99, t + 0.2);
+          gain.gain.setValueAtTime(0.08, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+          osc.start(); osc.stop(t + 0.35);
+        }
+      } catch (e) { console.log('Audio error:', e); }
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      document.getElementById('audioIcon').className = audioEnabled
+        ? 'fa-solid fa-volume-high text-xs'
+        : 'fa-solid fa-volume-xmark text-xs text-rose-400';
+      if (audioEnabled) playSound('click');
+    }
+
+    // ---------- Tema ----------
+    function updateThemeIcon() {
+      var dark = document.documentElement.classList.contains('dark');
+      document.getElementById('themeIcon').className = dark
+        ? 'fa-solid fa-sun text-xs text-amber-400'
+        : 'fa-solid fa-moon text-xs';
+    }
+    function toggleDarkMode() {
+      playSound('click');
+      document.documentElement.classList.toggle('dark');
+      updateThemeIcon();
+    }
+
+    // ---------- Cálculos ----------
+    function money(n) {
+      return '$' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function calcular() {
+      var monto = parseFloat(document.getElementById('monto').value) || 0;
+      var pct = parseFloat(document.getElementById('porcentajeDescuento').value) || 0;
+      var tope = parseFloat(document.getElementById('topedescuento').value) || 0;
+      var descuento = 0, topeAplicado = false;
+      if (monto > 0 && pct > 0) {
+        descuento = monto * (pct / 100);
+        if (tope > 0 && descuento > tope) { descuento = tope; topeAplicado = true; }
+      }
+      descuento = Math.min(descuento, monto);
+      return { monto: monto, pct: pct, tope: tope, descuento: descuento, topeAplicado: topeAplicado, final: Math.max(0, monto - descuento) };
+    }
+
+    function calcularTotalResumen() {
+      var c = calcular();
+      var div = document.getElementById('division').value;
+
+      document.getElementById('lblMontoOriginal').innerText = money(c.monto);
+      document.getElementById('lblDescuento').innerText = '-' + money(c.descuento);
+      document.getElementById('lblDescuentoTexto').innerText = c.descuento > 0
+        ? 'Descuento (' + c.pct + '%' + (c.topeAplicado ? ', tope aplicado' : '') + ')'
+        : 'Descuento';
+      document.getElementById('lblMontoFinal').innerText = money(c.final);
+
+      var texto, valor;
+      if (div === 'Equitativo (50/50)') { texto = 'Cuota cada uno (50/50):'; valor = money(c.final / 2) + ' c/u'; }
+      else { texto = 'Asignado 100%:'; valor = div + ' (' + money(c.final) + ')'; }
+      document.getElementById('lblCuotaTexto').innerText = texto;
+      document.getElementById('lblCuotaValor').innerText = valor;
+    }
+
+    function addAmount(num) {
+      playSound('click');
+      var input = document.getElementById('monto');
+      input.value = ((parseFloat(input.value) || 0) + num).toFixed(2);
+      calcularTotalResumen();
+    }
+    function limpiarMonto() {
+      playSound('click');
+      document.getElementById('monto').value = '';
+      calcularTotalResumen();
+    }
+
+    function lanzarConfetti() {
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 90, spread: 70, origin: { y: 0.8 }, colors: ['#6366f1', '#10b981', '#a855f7', '#f59e0b'] });
+      }
+    }
+
+    // ---------- Almacenamiento del celular ----------
+    var memoria = {};
+    function leer(k, def) {
+      try { var s = localStorage.getItem('gastos_' + k); if (s !== null) return JSON.parse(s); } catch (e) {}
+      return k in memoria ? memoria[k] : def;
+    }
+    function escribir(k, v) {
+      memoria[k] = v;
+      try { localStorage.setItem('gastos_' + k, JSON.stringify(v)); return true; } catch (e) { return false; }
+    }
+
+    function recordarPagador() { escribir('pagador', document.getElementById('pagadoPor').value); }
+    function restaurarPagador() {
+      var p = leer('pagador', '');
+      if (p) setGroup('gridPayer', 'pagadoPor', p, CLS_PAYER);
+    }
+    function pedirClave() {
+      var c = window.prompt('Ingresá la clave de la app (la misma que pusiste en Apps Script):', leer('clave', ''));
+      if (c !== null) { escribir('clave', c.trim()); sincronizar(); }
+    }
+    function escapar(t) {
+      var d = document.createElement('div'); d.textContent = String(t); return d.innerHTML;
+    }
+
+    // ---------- Envío (con cola para cuando no hay señal) ----------
+    function enviarDatos(e) {
+      e.preventDefault();
+      var c = calcular();
+      var datos = {
+        id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
+        creado: new Date().toISOString(),
+        pagadoPor: document.getElementById('pagadoPor').value,
+        division: document.getElementById('division').value,
+        monto: c.monto,
+        categoria: document.getElementById('categoria').value,
+        descripcion: document.getElementById('descripcion').value.trim(),
+        medioPago: document.getElementById('medioPago').value,
+        porcentajeDescuento: c.pct,
+        topedescuento: c.tope
+      };
+
+      if (!datos.pagadoPor) { mostrarMensaje('Seleccioná quién pagó el gasto.', 'error'); return; }
+      if (!(c.monto > 0)) { mostrarMensaje('El monto debe ser mayor a 0.', 'error'); return; }
+      if (c.pct < 0 || c.pct > 100) { mostrarMensaje('El descuento debe estar entre 0 y 100%.', 'error'); return; }
+
+      var cola = leer('cola', []);
+      cola.push(datos);
+      var persistido = escribir('cola', cola);
+
+      guardarUltimoGastoLocal(datos, { original: c.monto, descuento: c.descuento, final: c.final });
+      resetearFormulario();
+      if (!persistido) mostrarMensaje('Este navegador no permite guardar pendientes. No cierres la app hasta ver la confirmación.', 'error');
+      sincronizar();
+    }
+
+    var sincronizando = false;
+    async function sincronizar() {
+      if (sincronizando || !leer('cola', []).length) { actualizarPendientes(); return; }
+      sincronizando = true;
+      setCargando(true);
+      var enviados = 0, error = '';
+      try {
+        while (leer('cola', []).length) {
+          var gasto = leer('cola', [])[0];
+          var res = await enviar(gasto);
+          if (!res.success && res.code !== 'datos') {
+            error = res.message || 'Error del servidor.';
+            break;
+          }
+          if (res.success) enviados++;
+          else error = 'Se descartó un gasto de ' + money(gasto.monto) + ': ' + res.message;
+          escribir('cola', leer('cola', []).filter(function (g) { return g.id !== gasto.id; }));
+        }
+      } catch (err) {
+        error = 'No se pudo conectar. El gasto quedó pendiente en este celular.';
+      }
+      sincronizando = false;
+      setCargando(false);
+      actualizarPendientes();
+      if (error) {
+        mostrarMensaje(escapar(error), 'error');
+      } else if (enviados) {
+        playSound('success');
+        lanzarConfetti();
+        mostrarMensaje('<i class="fa-solid fa-circle-check text-lg mr-2"></i>' + (enviados === 1 ? '¡Gasto guardado en la planilla!' : enviados + ' gastos guardados en la planilla'), 'success');
+      }
+    }
+
+    async function enviar(gasto) {
+      var control = new AbortController();
+      var t = setTimeout(function () { control.abort(); }, 25000);
+      try {
+        // text/plain evita la consulta previa CORS, que Apps Script no responde
+        var r = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ clave: leer('clave', ''), gasto: gasto }),
+          signal: control.signal
+        });
+        return await r.json();
+      } finally { clearTimeout(t); }
+    }
+
+    function actualizarPendientes() {
+      var n = leer('cola', []).length;
+      var b = document.getElementById('btnPendientes');
+      b.classList.toggle('hidden', n === 0);
+      b.textContent = n + (n === 1 ? ' gasto pendiente' : ' gastos pendientes') + ' · Tocá para reintentar';
+    }
+
+    window.addEventListener('online', sincronizar);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) sincronizar(); });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+    function setCargando(on) {
+      document.getElementById('btnEnviar').disabled = on;
+      document.getElementById('btnText').innerText = on ? 'Guardando...' : 'Guardar gasto';
+      document.getElementById('btnIcon').className = on
+        ? 'fa-solid fa-spinner fa-spin text-sm'
+        : 'fa-solid fa-paper-plane text-sm transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5';
+    }
+
+    var msgTimer;
+    function mostrarMensaje(html, tipo) {
+      clearTimeout(msgTimer);
+      var msg = document.getElementById('mensaje');
+      var base = 'mt-4 p-4 rounded-2xl text-sm text-center font-bold flex items-center justify-center shadow-lg ';
+      msg.className = base + (tipo === 'success'
+        ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 shadow-emerald-500/10'
+        : 'bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 shadow-rose-500/10');
+      msg.innerHTML = html;
+      if (tipo === 'success') {
+        msgTimer = setTimeout(function () { msg.innerHTML = ''; msg.className = ''; }, 6000);
+      }
+    }
+
+    function resetearFormulario() {
+      document.getElementById('gastoForm').reset();
+      document.getElementById('pagadoPor').value = '';
+      document.querySelectorAll('#gridPayer button').forEach(function (b) {
+        b.className = BTN_BASE + CLS_PAYER + ' ' + BTN_OFF;
+      });
+      selectDivision('Equitativo (50/50)');
+      selectPayMethod('Efectivo');
+      restaurarPagador();
+      calcularTotalResumen();
+    }
+
+    // ---------- Último gasto (localStorage) ----------
+    function guardarUltimoGastoLocal(datos, r) {
+      try {
+        localStorage.setItem('ultimo_gasto_registrado', JSON.stringify({
+          categoria: datos.categoria || 'Gasto',
+          descripcion: datos.descripcion || 'Sin descripción',
+          original: r.original, descuento: r.descuento, final: r.final,
+          hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }));
+        cargarUltimoGastoLocal();
+      } catch (e) {}
+    }
+
+    function cargarUltimoGastoLocal() {
+      try {
+        var s = localStorage.getItem('ultimo_gasto_registrado');
+        if (!s) return;
+        var it = JSON.parse(s);
+        document.getElementById('lastExpenseDrawer').classList.remove('hidden');
+        document.getElementById('lastExpenseDesc').innerText = it.descripcion;
+        document.getElementById('lastExpenseCategoryBadge').innerText = (it.categoria.split('/')[0] || 'Gasto').trim();
+        document.getElementById('lastExpenseTime').innerText = it.hora;
+        document.getElementById('lastOriginal').innerText = money(it.original || 0);
+        document.getElementById('lastDescuento').innerText = '-' + money(it.descuento || 0);
+        document.getElementById('lastFinal').innerText = money(it.final || 0);
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>

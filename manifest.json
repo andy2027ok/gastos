@@ -1,6 +1,6 @@
 {
-  "name": "Registro de Gastos",
-  "short_name": "Gastos",
+  "name": "App Gastos",
+  "short_name": "App Gastos",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
